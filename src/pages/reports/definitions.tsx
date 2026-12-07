@@ -59,6 +59,8 @@ export interface ReportDef {
   markAttendance?: boolean;
   /** Counts open a drawer with the days behind them (needs row meta from the server). */
   drillAttendance?: boolean;
+  /** Leave balance numbers open a drawer with the leave requests behind them (needs row meta from the server). */
+  drillLeave?: boolean;
   /** Small note under the table. */
   note?: string;
   /** Content between the headline numbers and the table (charts). */

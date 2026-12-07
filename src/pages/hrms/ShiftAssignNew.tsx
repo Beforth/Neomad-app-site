@@ -5,6 +5,7 @@ import type { ShiftType } from '../../lib/api';
 import SearchableSelect from '../../components/SearchableSelect';
 import { getUsers, mapBackendRoleToFrontend } from '../../lib/api';
 import { useAuth } from '../../context/AuthContext';
+import { listHolidayLists } from '../../lib/hrmsLeave';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -14,13 +15,45 @@ import {
   getShiftAssignment,
   createShiftAssignment,
   updateShiftAssignment,
-  workingDaysInRange,
   checkShiftConflicts,
+  ALL_DAYS,
   replaceShiftAssignment,
   type ShiftAssignment,
 } from '../../lib/hrmsShifts';
 
 const inputClassName = fieldClass;
+
+const DAY_LABEL: Record<string, string> = { mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri', sat: 'Sat' };
+const DAY_KEYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+const toIso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const parseIso = (s: string) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+
+/**
+ * Split [from, to] into runs of days that are not skipped dates, and work out the
+ * weekdays used in each run. An assignment can only hold a date range plus a weekday
+ * list, so a skipped date means one assignment per run.
+ */
+function buildSegments(from: string, to: string, skipDays: string[], skipDates: Set<string>) {
+  const out: { from: string; to: string; working_days: string[] }[] = [];
+  let runStart: string | null = null;
+  let runEnd = '';
+  let days = new Set<string>();
+  const flush = () => {
+    if (runStart && days.size) out.push({ from: runStart, to: runEnd, working_days: ALL_DAYS.filter((k) => days.has(k)) });
+    runStart = null; days = new Set();
+  };
+  const end = parseIso(to);
+  for (let d = parseIso(from); d <= end; d.setDate(d.getDate() + 1)) {
+    const iso = toIso(d);
+    if (skipDates.has(iso)) { flush(); continue; }
+    if (runStart === null) runStart = iso;
+    runEnd = iso;
+    const key = DAY_KEYS[d.getDay()];
+    if (key !== 'sun' && !skipDays.includes(key)) days.add(key);
+  }
+  flush();
+  return out;
+}
 
 function Field({ label, children, hint }: { label: string; children: React.ReactNode; hint?: string }) {
   return (
@@ -49,6 +82,13 @@ export default function ShiftAssignNew() {
   const [form, setForm] = useState({
     staff_id: '', shift_type_id: '', date_from: '', date_to: '',
   });
+
+  // Days and dates to leave out of the range
+  const [skipDays, setSkipDays] = useState<string[]>([]);
+  const [skipHolidays, setSkipHolidays] = useState(false);
+  const [holidayDates, setHolidayDates] = useState<Record<string, string>>({});
+  const [extraSkip, setExtraSkip] = useState<string[]>([]);
+  const [extraSkipInput, setExtraSkipInput] = useState('');
 
   // Conflict state
   const [conflicts, setConflicts] = useState<ShiftAssignment[]>([]);
@@ -80,6 +120,15 @@ export default function ShiftAssignNew() {
         })));
         setShiftTypes(types);
 
+        listHolidayLists(token)
+          .then((lists) => {
+            if (cancelled) return;
+            const m: Record<string, string> = {};
+            lists.forEach((l) => l.holidays.forEach((h) => { m[h.date] = h.name; }));
+            setHolidayDates(m);
+          })
+          .catch(() => {});
+
         if (editAllocId) {
           const assignment = await getShiftAssignment(token, editAllocId);
           if (cancelled) return;
@@ -89,6 +138,8 @@ export default function ShiftAssignNew() {
             date_from: assignment.effective_from,
             date_to: assignment.effective_to || assignment.effective_from,
           });
+          const wd = assignment.working_days || [];
+          if (wd.length) setSkipDays(DAY_KEYS.filter((k) => k !== 'sun' && !wd.includes(k)));
         } else {
           const staffIdParam = searchParams.get('staffId');
           const shiftIdParam = searchParams.get('shiftId');
@@ -110,16 +161,20 @@ export default function ShiftAssignNew() {
     return () => { cancelled = true; };
   }, [token, editAllocId, searchParams]);
 
-  const doSave = async (payload: any, cancelIds?: number[]) => {
+  const doSave = async (payloads: any[], cancelIds?: number[]) => {
     if (!token) return;
     setSubmitting(true);
     try {
       if (editAllocId) {
-        await updateShiftAssignment(token, editAllocId, payload);
-      } else if (cancelIds && cancelIds.length > 0) {
-        await replaceShiftAssignment(token, { ...payload, cancel_ids: cancelIds });
+        await updateShiftAssignment(token, editAllocId, payloads[0]);
       } else {
-        await createShiftAssignment(token, payload);
+        for (let i = 0; i < payloads.length; i++) {
+          if (i === 0 && cancelIds && cancelIds.length > 0) {
+            await replaceShiftAssignment(token, { ...payloads[i], cancel_ids: cancelIds });
+          } else {
+            await createShiftAssignment(token, payloads[i]);
+          }
+        }
       }
       navigate('/hrms/shifts/assign');
     } catch (err) {
@@ -130,6 +185,20 @@ export default function ShiftAssignNew() {
       setReplacing(false);
     }
   };
+
+  const rangeDates = (() => {
+    if (!form.date_from || !form.date_to || form.date_to < form.date_from) return [] as string[];
+    const out: string[] = [];
+    const end = parseIso(form.date_to);
+    for (let d = parseIso(form.date_from); d <= end && out.length < 800; d.setDate(d.getDate() + 1)) out.push(toIso(d));
+    return out;
+  })();
+  const holidaysInRange = rangeDates.filter((d) => holidayDates[d] && parseIso(d).getDay() !== 0);
+  const skippedDates = new Set<string>([
+    ...(skipHolidays ? holidaysInRange : []),
+    ...extraSkip.filter((d) => rangeDates.includes(d)),
+  ]);
+  const canSkipDates = !!form.date_to && !editAllocId;
 
   const handleSave = async (e?: React.FormEvent) => {
     e?.preventDefault();
@@ -142,20 +211,27 @@ export default function ShiftAssignNew() {
 
     const dateFrom = form.date_from;
     const dateTo = form.date_to.trim() ? form.date_to.trim() : null;
-    const working_days = workingDaysInRange(dateFrom, dateTo || dateFrom);
+    if (dateTo && dateTo < dateFrom) { showToast('Date To is before Date From'); return; }
 
-    const payload = {
+    const base = {
       staff_id: staffId,
       shift_type_id: shiftId,
       location: 'Office',
       status: 'active',
       schedule_type: 'fixed',
       frequency_weeks: 1,
-      working_days,
-      effective_from: dateFrom,
-      effective_to: dateTo,
       is_active: true,
     };
+    let payloads: any[];
+    if (dateTo && !editAllocId && skippedDates.size > 0) {
+      const segs = buildSegments(dateFrom, dateTo, skipDays, skippedDates);
+      if (!segs.length) { showToast('Nothing left to assign after skipping those days'); return; }
+      payloads = segs.map((sg) => ({ ...base, working_days: sg.working_days, effective_from: sg.from, effective_to: sg.to }));
+    } else {
+      const wd = buildSegments(dateFrom, dateTo || dateFrom, skipDays, new Set())[0]?.working_days ?? [];
+      if (!wd.length) { showToast('Every working day in that range is skipped'); return; }
+      payloads = [{ ...base, working_days: wd, effective_from: dateFrom, effective_to: dateTo }];
+    }
 
     // Check for conflicts before creating
     if (!editAllocId) {
@@ -183,7 +259,7 @@ export default function ShiftAssignNew() {
             created_at: c.created_at,
             updated_at: c.updated_at,
           } as ShiftAssignment)));
-          setPendingPayload(payload);
+          setPendingPayload(payloads);
           setShowConflictModal(true);
           setSubmitting(false);
           return;
@@ -194,7 +270,7 @@ export default function ShiftAssignNew() {
       }
     }
 
-    await doSave(payload);
+    await doSave(payloads);
   };
 
   const handleReplace = async () => {
@@ -282,6 +358,61 @@ export default function ShiftAssignNew() {
                   onChange={e => setForm(f => ({ ...f, date_to: e.target.value }))}
                    />
               </Field>
+
+              <div className="space-y-4 border-t border-border pt-5">
+                <div>
+                  <p className="text-sm font-medium text-foreground/85">Skip these weekdays</p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {Object.entries(DAY_LABEL).map(([k, label]) => {
+                      const off = skipDays.includes(k);
+                      return (
+                        <button key={k} type="button" aria-pressed={off}
+                          onClick={() => setSkipDays((d) => (off ? d.filter((x) => x !== k) : [...d, k]))}
+                          className={`rounded-md border px-3 py-1.5 text-sm font-medium transition-colors ${off ? 'border-destructive/30 bg-destructive/10 text-destructive line-through' : 'bg-card text-foreground hover:bg-muted'}`}>
+                          {label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className="mt-1.5 text-xs text-muted-foreground/70">The company weekly off day (Sunday unless changed in Payroll Settings) never gets a shift. Tap a day to leave it out.</p>
+                </div>
+
+                <label className={`flex items-start gap-2.5 text-sm ${canSkipDates ? '' : 'opacity-50'}`}>
+                  <input type="checkbox" className="mt-0.5 size-4" disabled={!canSkipDates} checked={skipHolidays}
+                    onChange={(e) => setSkipHolidays(e.target.checked)} />
+                  <span>
+                    <span className="font-medium text-foreground/85">Skip company holidays</span>
+                    <span className="block text-xs text-muted-foreground/70">
+                      {!form.date_to ? 'Set Date To to use this.' : holidaysInRange.length
+                        ? `${holidaysInRange.length} in this range: ${holidaysInRange.map((d) => `${holidayDates[d]} (${d})`).join(', ')}`
+                        : 'No holidays fall in this range.'}
+                    </span>
+                  </span>
+                </label>
+
+                <div className={canSkipDates ? '' : 'opacity-50'}>
+                  <p className="text-sm font-medium text-foreground/85">Skip other dates</p>
+                  <div className="mt-2 flex gap-2">
+                    <Input type="date" disabled={!canSkipDates} value={extraSkipInput} min={form.date_from} max={form.date_to || undefined}
+                      onChange={(e) => setExtraSkipInput(e.target.value)} />
+                    <Button type="button" variant="outline" disabled={!canSkipDates || !extraSkipInput}
+                      onClick={() => { setExtraSkip((l) => (l.includes(extraSkipInput) ? l : [...l, extraSkipInput].sort())); setExtraSkipInput(''); }}>
+                      Add
+                    </Button>
+                  </div>
+                  {extraSkip.length > 0 && (
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {extraSkip.map((d) => (
+                        <Badge key={d} variant="default" className="gap-1">
+                          {d}
+                          <button type="button" aria-label={`Remove ${d}`} onClick={() => setExtraSkip((l) => l.filter((x) => x !== d))}><X size={12} /></button>
+                        </Badge>
+                      ))}
+                    </div>
+                  )}
+                  {editAllocId && <p className="mt-1.5 text-xs text-muted-foreground/70">Skipping single dates is only available when creating a new assignment.</p>}
+                </div>
+              </div>
             </div>
           </form>
         </Card>

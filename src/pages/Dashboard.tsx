@@ -41,6 +41,11 @@ const TONE: Record<string, string> = {
   purple: 'bg-violet-500/10 text-violet-600',
 };
 
+/** Fill colour for the share bar under each stat tile. */
+const BAR: Record<string, string> = {
+blue: 'bg-info', amber: 'bg-warning', indigo: 'bg-primary', emerald: 'bg-success', red: 'bg-destructive', purple: 'bg-violet-500',
+};
+
 const ageHours = (iso?: string) => (iso ? (Date.now() - new Date(iso).getTime()) / 3_600_000 : 0);
 const ageLabel = (iso?: string) => {
   const mins = Math.max(0, Math.round(ageHours(iso) * 60));
@@ -149,6 +154,8 @@ export default function Dashboard() {
     { key: 'return', label: 'Return', value: stats?.return?.count || 0, icon: RotateCcw, color: 'purple', roles: ['admin', 'manager'], status: 'return' },
   ];
 
+  const invoiceTotal = allCards.filter((c) => c.key !== 'total_boys').reduce((n, c) => n + Number(c.value), 0);
+
   const cards = allCards.filter(c => 
     c.roles.includes(user?.role || '') && 
     !(c.hideIfBoySelected && selectedBoyId !== 'all')
@@ -251,27 +258,39 @@ export default function Dashboard() {
         }
       />
 
-      <Card className="overflow-hidden">
-        <div className="grid grid-cols-3 divide-x divide-y md:grid-cols-6 md:divide-y-0">
-          {cards.map((card) => {
-            const attention = card.key === 'pending' && Number(card.value) > 0;
-            return (
-              <button
-                key={card.label}
-                type="button"
-                onClick={() => openCard(card)}
-                className="px-4 py-3 text-left outline-none transition-colors hover:bg-muted focus-visible:bg-accent"
-              >
-                <span className="block text-xs text-muted-foreground">{card.label}</span>
-                <span className={`mt-0.5 block text-2xl font-semibold tabular-nums tracking-tight ${attention ? 'text-warning' : 'text-foreground'}`}>{card.value}</span>
-              </button>
-            );
-          })}
-        </div>
-      </Card>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+        {cards.map((card) => {
+          const attention = card.key === 'pending' && Number(card.value) > 0;
+          const share = card.key === 'total_boys' ? null : invoiceTotal > 0 ? Math.round((Number(card.value) / invoiceTotal) * 100) : 0;
+          return (
+            <button
+              key={card.label}
+              type="button"
+              onClick={() => openCard(card)}
+              className="group grid gap-3 rounded-xl border bg-card p-4 text-left shadow-[0_1px_2px_rgb(0_0_0/0.03)] outline-none transition-all hover:-translate-y-0.5 hover:border-muted-foreground/30 hover:shadow-md focus-visible:ring-3 focus-visible:ring-ring/20"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-[13px] font-medium text-muted-foreground">{card.label}</span>
+                <span className={`grid size-8 place-items-center rounded-lg ${TONE[card.color]}`}><card.icon size={16} /></span>
+              </div>
+              <span className={`text-3xl font-semibold leading-none tabular-nums tracking-tight ${attention ? 'text-warning' : 'text-foreground'}`}>{Number(card.value).toLocaleString()}</span>
+              {share === null ? (
+                <span className="text-xs text-muted-foreground">Delivery staff</span>
+              ) : (
+                <div className="grid gap-1.5">
+                  <div className="h-1.5 overflow-hidden rounded-full bg-secondary">
+                    <div className={`h-full rounded-full ${BAR[card.color]}`} style={{ width: `${share}%` }} />
+                  </div>
+                  <span className="text-xs text-muted-foreground">{share}% of invoices</span>
+                </div>
+              )}
+            </button>
+          );
+        })}
+      </div>
 
-      <div className={`grid grid-cols-1 gap-4 ${canLiveMap ? 'lg:grid-cols-3' : ''}`}>
-        <Card className={`overflow-hidden ${canLiveMap ? 'lg:col-span-2' : ''}`}>
+      <div className={`grid grid-cols-1 items-stretch gap-4 ${canLiveMap ? 'lg:grid-cols-3' : ''}`}>
+        <Card className={`flex flex-col overflow-hidden ${canLiveMap ? 'lg:col-span-2' : ''}`}>
           <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
             <Segmented
               value={listTab}
@@ -312,20 +331,22 @@ export default function Dashboard() {
         </Card>
 
         {canLiveMap && (
-          <Card className="overflow-hidden">
+          <Card className="flex flex-col overflow-hidden">
             <div className="flex items-center justify-between gap-2 border-b px-4 py-3">
               <span className="text-sm font-medium">Riders on duty</span>
               <Button variant="link" size="xs" onClick={() => navigate('/tracking')}>Live view</Button>
             </div>
             {mapLoadError && <p className="px-4 pt-2 text-xs text-destructive">{mapLoadError}</p>}
-            <div className="relative h-56">
-              <MapPreview
-                riders={mapRiders}
-                route={[]}
-                checkpoints={[]}
-                center={mapCenter}
-                zoom={mapRiders.length === 1 ? 15 : 13}
-              />
+            <div className="relative min-h-64 flex-1">
+              <div className="absolute inset-0">
+                <MapPreview
+                  riders={mapRiders}
+                  route={[]}
+                  checkpoints={[]}
+                  center={mapCenter}
+                  zoom={mapRiders.length === 1 ? 15 : 13}
+                />
+              </div>
               {mergedDuty.length === 0 && !mapLoadError && (
                 <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-linear-to-t from-card/95 to-transparent pb-2 pt-8 text-center">
                   <p className="text-xs font-medium text-muted-foreground">No delivery staff on duty</p>

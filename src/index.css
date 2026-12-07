@@ -239,3 +239,11 @@
   isolation: isolate;
   z-index: 0;
 }
+
+/* Browser autofill paints inputs pale blue; keep the theme colour instead. */
+input:-webkit-autofill,
+input:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 1000px var(--background, #fff) inset;
+  -webkit-text-fill-color: var(--foreground, #111);
+  transition: background-color 9999s ease-in-out 0s;
+}

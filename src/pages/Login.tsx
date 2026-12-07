@@ -2,10 +2,12 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { motion, AnimatePresence } from 'motion/react';
-import { AlertCircle, Mail, ArrowLeft, CheckCircle2, Eye, EyeOff, X } from 'lucide-react';
+import { Mail, ArrowLeft, CheckCircle2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Alert } from '@/components/ui/alert';
+import { PasswordInput } from '@/components/ui/password-input';
 import { login as apiLogin, mapBackendRoleToFrontend, normalizeFetchError } from '../lib/api';
 
 export default function Login() {
@@ -15,7 +17,6 @@ export default function Login() {
   const [loading, setLoading] = useState(false);
   const [view, setView] = useState<'login' | 'forgot' | 'sent'>('login');
   const [forgotEmail, setForgotEmail] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
   const { login } = useAuth();
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -44,16 +45,35 @@ export default function Login() {
   };
 
   return (
-    <div className="min-h-dvh flex flex-col bg-muted">
+    <div className="min-h-dvh grid lg:grid-cols-[1.05fr_1fr] bg-background">
+      <aside className="relative hidden lg:flex flex-col justify-between overflow-hidden bg-primary text-primary-foreground p-12">
+        <div className="pointer-events-none absolute -right-24 -top-24 size-96 rounded-full bg-white/10 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-32 -left-16 size-96 rounded-full bg-black/10 blur-3xl" />
+        <div className="relative flex items-center gap-3">
+          <img src="/app_icon.png" alt="" className="size-10 rounded-lg bg-white/90 p-1" />
+          <span className="text-lg font-semibold tracking-tight">Neomed</span>
+        </div>
+        <div className="relative max-w-md">
+          <h1 className="text-4xl font-semibold tracking-tight leading-tight">Billing, deliveries and your team, in one place.</h1>
+          <ul className="mt-8 space-y-3 text-sm text-primary-foreground/85">
+            {['Invoices and live delivery tracking', 'Attendance, leave and payroll', 'Works on web and the Neomed mobile app'].map((t) => (
+              <li key={t} className="flex items-center gap-2.5"><CheckCircle2 size={18} className="shrink-0" />{t}</li>
+            ))}
+          </ul>
+        </div>
+        <p className="relative text-xs text-primary-foreground/60">&copy; {new Date().getFullYear()} Neomed Management</p>
+      </aside>
+
+      <div className="flex flex-col min-h-dvh bg-muted lg:bg-background">
       <div className="flex-1 px-4 py-10 w-full max-w-sm mx-auto flex flex-col justify-center">
-        <div className="flex flex-col items-center text-center mb-6">
+        <div className="flex flex-col items-center text-center mb-6 lg:hidden">
           <img src="/app_icon.png" alt="Neomed" className="size-14 rounded-xl border bg-card shadow-[0_1px_2px_rgb(0_0_0/0.03)]" />
           <span className="mt-3 text-xl font-semibold tracking-tight text-foreground">Neomed</span>
           <span className="text-xs uppercase tracking-wider text-muted-foreground font-medium">Management</span>
         </div>
 
         <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}
-          className="w-full rounded-xl border bg-card text-card-foreground shadow-[0_1px_2px_rgb(0_0_0/0.03)] p-6">
+          className="w-full rounded-xl border bg-card text-card-foreground shadow-[0_1px_2px_rgb(0_0_0/0.03)] p-6 lg:border-0 lg:bg-transparent lg:shadow-none lg:p-0">
 
           <div className="mb-5">
             <AnimatePresence mode="wait">
@@ -83,17 +103,12 @@ export default function Login() {
               <motion.form key="lf" initial={{ opacity: 0, x: -12 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 12 }}
                 onSubmit={handleSubmit} className="space-y-4">
 
-                {error && (
-                  <div role="alert" className="flex items-start gap-2.5 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2.5 text-sm text-destructive">
-                    <AlertCircle size={16} className="mt-0.5 shrink-0" />
-                    <span>{error}</span>
-                  </div>
-                )}
+                {error && <Alert variant="danger" title={error} />}
 
                 <div className="space-y-1.5">
                   <Label htmlFor="login-email">Email</Label>
                   <Input id="login-email" type="email" value={username} onChange={(e) => setUsername(e.target.value)}
-                    placeholder="Enter email" required autoComplete="username" />
+                    leftIcon={<Mail />} placeholder="you@company.com" required autoComplete="username" autoFocus />
                 </div>
 
                 <div className="space-y-1.5">
@@ -104,28 +119,8 @@ export default function Login() {
                       Forgot?
                     </button>
                   </div>
-                  <Input
-                    id="login-password"
-                    type={showPassword ? 'text' : 'password'}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Enter password"
-                    required
-                    autoComplete="current-password"
-                    rightSlot={
-                      <span className="flex items-center gap-0.5">
-                        <button type="button" onClick={() => setPassword('')} title="Clear password" tabIndex={-1}
-                          className="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors">
-                          <X size={16} />
-                        </button>
-                        <button type="button" onClick={() => setShowPassword((p) => !p)}
-                          title={showPassword ? 'Hide password' : 'Show password'} tabIndex={-1}
-                          className="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors">
-                          {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                        </button>
-                      </span>
-                    }
-                  />
+                  <PasswordInput id="login-password" value={password} onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Enter password" required autoComplete="current-password" />
                 </div>
 
                 <Button type="submit" size="lg" className="w-full" loading={loading} disabled={loading}>
@@ -172,6 +167,7 @@ export default function Login() {
           Privacy Policy
         </Link>
       </footer>
+      </div>
     </div>
   );
 }

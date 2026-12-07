@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import SearchableSelect from '../../components/SearchableSelect';
 import { useAuth } from '../../context/AuthContext';
+import LeaveBalanceDrawer from './LeaveBalanceDrawer';
 import { listMyLeaveRequests, getMyLeaveBalances, withdrawLeaveRequest, getMyPolicy, LeaveRequestOut, LeaveBalanceOut, MyPolicyOut } from '../../lib/hrmsLeave';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
@@ -121,6 +122,7 @@ export default function MyLeave() {
   const [page, setPage] = useState(1);
   const [toast, setToast] = useState('');
   const [detailTarget, setDetailTarget] = useState<LeaveRequest | null>(null);
+  const [balanceView, setBalanceView] = useState<{ b: LeaveBalanceOut; kind: 'allocated' | 'taken' | 'pending' | 'balance' } | null>(null);
   const [withdrawTarget, setWithdrawTarget] = useState<LeaveRequest | null>(null);
 
   useEffect(() => {
@@ -259,19 +261,38 @@ export default function MyLeave() {
               </h3>
               <span className="text-[11px] font-medium text-muted-foreground/70">Calculated real-time</span>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-              {balances.map((b) => (
-                <div key={b.leave_type_id} className="p-3.5 rounded-xl bg-muted border border-border flex items-center justify-between">
-                  <div>
-                    <p className="text-xs font-semibold text-foreground">{b.leave_type_name}</p>
-                    <p className="text-[11px] text-muted-foreground mt-0.5">{b.used} used of {b.total}</p>
-                  </div>
-                  <div className="text-right">
-                    <span className="text-lg font-semibold text-primary leading-none block">{b.remaining}</span>
-                    <span className="text-xs font-medium text-muted-foreground/70">left</span>
-                  </div>
-                </div>
-              ))}
+            <div className="overflow-x-auto rounded-xl border border-border">
+              <table className="w-full border-collapse text-sm">
+                <thead>
+                  <tr className="bg-muted">
+                    <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground" />
+                    {balances.map((b) => (
+                      <th key={b.leave_type_id} className="min-w-24 border-l border-border px-3 py-2.5 text-center text-xs font-semibold text-foreground">{b.leave_type_name}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {([
+                    ['allocated', 'Allocated', (b: LeaveBalanceOut) => b.total, 'text-foreground'],
+                    ['taken', 'Taken', (b: LeaveBalanceOut) => b.used, 'text-foreground'],
+                    ['pending', 'Pending', (b: LeaveBalanceOut) => b.pending, 'text-warning'],
+                    ['balance', 'Balance', (b: LeaveBalanceOut) => b.remaining, 'text-primary font-semibold'],
+                  ] as const).map(([kind, label, get, tone]) => (
+                    <tr key={kind} className="border-t border-border">
+                      <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">{label}</th>
+                      {balances.map((b) => (
+                        <td key={b.leave_type_id} className="border-l border-border p-0">
+                          <button type="button" onClick={() => setBalanceView({ b, kind })}
+                            aria-label={`${b.leave_type_name} ${label}: ${get(b)}. Show details`}
+                            className={`block w-full px-3 py-2.5 text-center tabular-nums outline-none transition-colors hover:bg-accent focus-visible:bg-accent ${tone}`}>
+                            {get(b)}
+                          </button>
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           </motion.div>
         )}
@@ -518,6 +539,28 @@ export default function MyLeave() {
             )}
           </motion.div>
       </div>
+
+      {balanceView && (() => {
+        const { b, kind } = balanceView;
+        const mine = requests.filter((r) => r.leaveType === b.leave_type_name);
+        const pick = (statuses: string[]) => mine.filter((r) => statuses.includes(r.status)).sort((x, y) => y.startDate.localeCompare(x.startDate));
+        const cfg = {
+          allocated: { title: 'Allocated', rows: pick(['approved', 'pending']), note: `${b.total} days allocated. ${b.used} taken, ${b.pending} pending, ${b.remaining} left. Requests that use this leave are listed below.` },
+          taken: { title: 'Taken', rows: pick(['approved']), note: `${b.used} days taken (approved leave).` },
+          pending: { title: 'Pending', rows: pick(['pending']), note: `${b.pending} days waiting for approval.` },
+          balance: { title: 'Balance', rows: pick(['approved', 'pending']), note: `${b.remaining} days left = ${b.total} allocated minus ${b.used} taken minus ${b.pending} pending.` },
+        }[kind];
+        return (
+          <LeaveBalanceDrawer
+            title={`${b.leave_type_name} · ${cfg.title}`}
+            subtitle="Tap a request to see its details"
+            note={cfg.note}
+            rows={cfg.rows}
+            onClose={() => setBalanceView(null)}
+            onPick={(id) => { const req = requests.find((r) => r.id === id); if (req) { setBalanceView(null); setDetailTarget(req); } }}
+          />
+        );
+      })()}
 
       {detailTarget && (        <Dialog open onOpenChange={(open) => { if (!open) (() => setDetailTarget(null))(); }}>
 <DialogContent hideClose aria-describedby={undefined} className="gap-0 p-0 max-w-md overflow-hidden">

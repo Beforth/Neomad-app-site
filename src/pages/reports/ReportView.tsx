@@ -14,12 +14,15 @@ import type { ReportColumn, ReportDef, ReportPreset, ReportQuery } from './defin
 import TravelPath from './TravelPath';
 import MarkAttendanceDrawer, { type MarkTarget } from '../hrms/MarkAttendanceDrawer';
 import AttendanceDaysDrawer, { type DayKind } from '../hrms/AttendanceDaysDrawer';
+import LeaveReportDrawer, { type LeaveDrill, type LeaveFigure } from '../hrms/LeaveReportDrawer';
 
 const DRILL_COLUMNS: Record<string, DayKind> = {
   'Present': 'present', 'Late': 'late', 'Half Day': 'half_day', 'Overtime': 'overtime',
   'Absent': 'absent', 'Unmarked Working Days': 'unmarked', 'Late Penalty': 'late_penalty',
   'Overtime Amount': 'overtime_amount',
 };
+
+const LEAVE_COLUMNS: Record<string, LeaveFigure> = { 'Allocated': 'allocated', 'Taken (approved)': 'taken', 'Pending': 'pending', 'Balance': 'balance' };
 
 type Preset = ReportPreset;
 
@@ -66,6 +69,7 @@ export default function ReportView({ def, token }: { def: ReportDef; token: stri
   const [sort, setSort] = useState<{ key: string; dir: 1 | -1 } | null>(null);
   const [tick, setTick] = useState(0);
   const [markTarget, setMarkTarget] = useState<MarkTarget | null>(null);
+  const [leaveDrill, setLeaveDrill] = useState<LeaveDrill | null>(null);
   const [drill, setDrill] = useState<{ userId: number; name: string; month: string; kind: DayKind } | null>(null);
 
   const params = useMemo(() => {
@@ -293,6 +297,7 @@ export default function ReportView({ def, token }: { def: ReportDef; token: stri
                   <TableRow key={i} className={link ? 'cursor-pointer' : undefined} onClick={link ? () => navigate(link) : undefined}>
                     {columns.map((c) => {
                       const m = def.markAttendance && c.header === 'Status' ? (r as any).meta : null;
+                      const lf = def.drillLeave && (r as any).meta ? LEAVE_COLUMNS[c.header] : undefined;
                       const dk = def.drillAttendance && (r as any).meta ? DRILL_COLUMNS[c.header] : undefined;
                       return (
                         <TableCell key={c.key} className={c.num ? 'whitespace-nowrap text-right tabular-nums' : 'max-w-[320px]'}>
@@ -305,6 +310,18 @@ export default function ReportView({ def, token }: { def: ReportDef; token: stri
                                 userId: m.user_id, name: String(r[columns.findIndex((x) => x.header === 'Full Name')] ?? ''),
                                 date: m.date, recordId: m.record_id, recordStatus: m.record_status,
                                 checkIn: m.check_in, checkOut: m.check_out,
+                              })}
+                            >
+                              {c.render ? c.render(r) : String(r[c.key] ?? '—')}
+                            </button>
+                          ) : lf ? (
+                            <button
+                              type="button"
+                              title="See the leave behind this number"
+                              className="rounded-md px-1.5 py-0.5 -mx-1.5 font-medium text-primary tabular-nums underline-offset-2 hover:bg-primary/10 hover:underline"
+                              onClick={() => setLeaveDrill({
+                                userId: (r as any).meta.user_id, figure: lf, types: (r as any).meta.types ?? [],
+                                name: String(r[columns.findIndex((x) => x.header === 'Full Name')] ?? ''),
                               })}
                             >
                               {c.render ? c.render(r) : String(r[c.key] ?? '—')}
@@ -335,6 +352,7 @@ export default function ReportView({ def, token }: { def: ReportDef; token: stri
       )}
       {def.note && <p className="text-xs text-muted-foreground">{def.note}</p>}
       {drill && <AttendanceDaysDrawer token={token} {...drill} onClose={() => setDrill(null)} onChanged={load} />}
+      {leaveDrill && <LeaveReportDrawer token={token} drill={leaveDrill} onClose={() => setLeaveDrill(null)} />}
       {markTarget && <MarkAttendanceDrawer target={markTarget} token={token} onClose={() => setMarkTarget(null)} onSaved={load} />}
     </div>
   );

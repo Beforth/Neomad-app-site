@@ -110,8 +110,8 @@ export default function MarkAttendanceDrawer({
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end">
-      <div className="absolute inset-0 bg-black/40" onClick={onClose} aria-hidden />
-      <aside role="dialog" aria-label="Mark attendance" className="relative flex h-full w-full max-w-md flex-col bg-card shadow-xl">
+      <div className="absolute inset-0 animate-in bg-black/40 motion-reduce:animate-none" onClick={onClose} aria-hidden />
+      <aside role="dialog" aria-label="Mark attendance" className="relative flex h-full w-full max-w-md flex-col bg-card shadow-xl animate-slide-right motion-reduce:animate-none">
         <header className="flex items-start justify-between border-b border-border px-5 py-4">
           <div>
             <h2 className="text-base font-semibold">Mark attendance</h2>
