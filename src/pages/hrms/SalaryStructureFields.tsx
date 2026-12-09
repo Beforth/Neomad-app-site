@@ -48,8 +48,8 @@ export default function SalaryStructureFields({
   const [list, setList] = useState<SalaryTemplate[]>([]);
   const [saving, setSaving] = useState(false);
   const [name, setName] = useState('');
-  // The template last picked, so the picker shows it instead of going back to empty.
-  const [picked, setPicked] = useState('');
+  // The template picked is saved with the person (value.templateId), so it shows again on reopening.
+  const picked = value.templateId ?? '';
   const [advanced, setAdvanced] = useState(false);
 
   useEffect(() => {
@@ -62,7 +62,7 @@ export default function SalaryStructureFields({
     try {
       const made = await saveSalaryTemplate(token, null, name, '', value);
       setList((l) => [...l, made].sort((a, b) => a.name.localeCompare(b.name)));
-      setPicked(String(made.id));
+      onChange({ ...value, templateId: String(made.id) });
       toast.success(`Template "${made.name}" saved`);
       setSaving(false);
       setName('');
@@ -94,9 +94,8 @@ export default function SalaryStructureFields({
             onValueChange={(id) => {
               const tpl = list.find((x) => String(x.id) === id);
               if (!tpl) return;
-              setPicked(id);
               // Keep a CTC already typed for this person; a template brings the rest.
-              onChange({ ...tpl.fields, ctc: Number(value.ctc) > 0 ? value.ctc : tpl.fields.ctc });
+              onChange({ ...tpl.fields, ctc: Number(value.ctc) > 0 ? value.ctc : tpl.fields.ctc, templateId: id });
             }}
             placeholder={list.length ? 'Choose the salary template' : 'No templates yet'}
             searchPlaceholder="Search templates..."

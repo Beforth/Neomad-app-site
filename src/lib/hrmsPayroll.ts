@@ -65,6 +65,7 @@ export interface SalaryStructure {
   overtimeRate: number;
   deductions: DeductionsConfig;
   formulas?: FormulaSet;
+  templateId?: number | null;
   active: boolean;
   effectiveFrom: string;
   updatedAt: string;
@@ -386,6 +387,7 @@ interface StructureOut {
   overtime_rate: number;
   deductions: DeductionsApi;
   formulas?: FormulaSet;
+  template_id?: number | null;
   is_active: boolean;
   effective_from: string;
   created_at: string;
@@ -529,6 +531,7 @@ export function toUiStructure(api: StructureOut): SalaryStructure {
     overtimeRate: Number(api.overtime_rate) || 0,
     deductions: toDeductions(api.deductions),
     formulas: api.formulas ?? {},
+    templateId: api.template_id ?? null,
     active: !!api.is_active,
     effectiveFrom: api.effective_from,
     updatedAt: api.updated_at,
@@ -648,11 +651,13 @@ export function structureToApiBody(s: {
   overtimeRate: number;
   deductions: DeductionsConfig;
   formulas?: FormulaSet;
+  templateId?: number | null;
   active: boolean;
   effectiveFrom: string;
 }) {
   return {
     ...(s.formulas ? { formulas: s.formulas } : {}),
+    template_id: s.templateId ?? null,
     user_id: s.userId,
     role: s.role,
     pay_model: s.payModel,
@@ -769,6 +774,8 @@ export interface StructureFields {
   lwf: string;
   lwfEmployer: string;
   formulas: FormulaSet;
+  /** The salary template chosen for this person; '' when none. */
+  templateId: string;
 }
 
 export const emptyStructureFields = (): StructureFields => ({
@@ -782,6 +789,7 @@ export const emptyStructureFields = (): StructureFields => ({
   tdsEnabled: false, tds: '0',
   lwfEnabled: false, lwf: '0', lwfEmployer: '0',
   formulas: {},
+  templateId: '',
 });
 
 export function fieldsFromStructure(s: SalaryStructure): StructureFields {
@@ -797,6 +805,7 @@ export function fieldsFromStructure(s: SalaryStructure): StructureFields {
     tdsEnabled: s.deductions.tdsEnabled, tds: String(s.deductions.tds),
     lwfEnabled: s.deductions.lwfEnabled, lwf: String(s.deductions.lwf), lwfEmployer: String(s.deductions.lwfEmployer),
     formulas: s.formulas ?? {},
+    templateId: s.templateId ? String(s.templateId) : '',
   };
 }
 
@@ -821,6 +830,7 @@ export function fieldsToPayload(f: StructureFields) {
       lwfEnabled: f.lwfEnabled, lwf: nonNeg(f.lwf), lwfEmployer: nonNeg(f.lwfEmployer),
     },
     formulas: f.formulas,
+    templateId: f.templateId ? Number(f.templateId) : null,
   };
 }
 
@@ -1116,6 +1126,7 @@ export async function updateSalaryStructure(
     };
   }
   if (body.formulas != null) payload.formulas = body.formulas;
+  if (body.templateId !== undefined) payload.template_id = body.templateId;
   if (body.active != null) payload.is_active = body.active;
   if (body.effectiveFrom != null) payload.effective_from = body.effectiveFrom;
   try {
