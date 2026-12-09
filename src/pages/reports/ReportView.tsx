@@ -352,7 +352,7 @@ export default function ReportView({ def, token }: { def: ReportDef; token: stri
       )}
       {def.note && <p className="text-xs text-muted-foreground">{def.note}</p>}
       {drill && <AttendanceDaysDrawer token={token} {...drill} onClose={() => setDrill(null)} onChanged={load} />}
-      {leaveDrill && <LeaveReportDrawer token={token} drill={leaveDrill} onClose={() => setLeaveDrill(null)} />}
+      {leaveDrill && <LeaveReportDrawer token={token} drill={leaveDrill} onClose={() => setLeaveDrill(null)} onChanged={load} />}
       {markTarget && <MarkAttendanceDrawer target={markTarget} token={token} onClose={() => setMarkTarget(null)} onSaved={load} />}
     </div>
   );

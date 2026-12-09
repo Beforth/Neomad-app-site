@@ -266,6 +266,7 @@ function ShiftTypesTab({ token, shiftTypes, setShiftTypes, settings, setSettings
         late_grace_minutes: s.late_grace_minutes ?? 15,
         late_penalty_amount: s.late_penalty_amount ?? 100,
         half_day_after_minutes: s.half_day_after_minutes ?? 30,
+        late_half_day_every: s.late_half_day_every ?? 0,
         overtime_enabled: s.overtime_enabled ?? false,
         overtime_after_minutes: s.overtime_after_minutes ?? 15,
         overtime_rate: s.overtime_rate ?? s.overtime_rate_per_hour ?? 0,

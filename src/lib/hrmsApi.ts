@@ -20,6 +20,7 @@ export interface AttendanceRecordOut {
   overtime: number;
   penalty_amount?: number;
   overtime_amount?: number;
+  late_converted?: boolean;
   shift_start: string | null;
   shift_end: string | null;
   punch_in_lat?: number | null;

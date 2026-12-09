@@ -499,17 +499,6 @@ export default function StaffForm({ mode, staffId = null, value, onChange, onSub
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">
-              <Field label="Door Lock Permission" required>
-                <div className="flex items-center gap-4 pt-1.5">
-                  {[true, false].map((v) => (
-                    <label key={String(v)} className="flex items-center gap-1.5 text-sm text-foreground/85 cursor-pointer">
-                      <input type="radio" name="doorlock" checked={value.door_lock_permission === v}
-                        onChange={() => set('door_lock_permission', v)} className="accent-emerald-600" />
-                      {v ? 'Yes' : 'No'}
-                    </label>
-                  ))}
-                </div>
-              </Field>
               <Field label="Watch in the office" hint="Alert managers when this employee leaves the office between check-in and check-out.">
                 <label className="flex items-center gap-2 text-sm text-foreground/85 cursor-pointer pt-1.5">
                   <input type="checkbox" checked={value.watch_in_office}

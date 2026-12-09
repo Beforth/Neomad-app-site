@@ -1059,6 +1059,7 @@ export default function Attendance() {
                             <Badge className={`capitalize ${STATUS_STYLES[r.status] || ''}`}>
                               {STATUS_LABELS[r.status] || r.status}
                             </Badge>
+                            {r.late_converted && <span className="mt-0.5 block text-[10px] text-muted-foreground" title="This late mark was turned into a half day by the shift's late-marks rule">Late rule</span>}
                           </TableCell>
                           <TableCell>
                             {r.source === 'biometric' || r.device_id

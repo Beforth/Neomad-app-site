@@ -493,6 +493,18 @@ export async function approveLeaveRequest(token: string, requestId: number, comm
   });
 }
 
+/** Change one day of a leave request: make it paid or unpaid, or take it out of the leave. Admin/manager. */
+export async function changeLeaveDay(
+  token: string,
+  requestId: number,
+  body: { day: string; action: 'paid' | 'unpaid' | 'remove'; leave_type_id?: number },
+): Promise<LeaveRequestOut[]> {
+  return leaveFetch<LeaveRequestOut[]>(token, `/hrms/leave/requests/${requestId}/day`, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
 export async function rejectLeaveRequest(token: string, requestId: number, comment?: string): Promise<LeaveRequestOut> {
   return leaveFetch<LeaveRequestOut>(token, `/hrms/leave/requests/${requestId}/reject`, {
     method: 'POST',

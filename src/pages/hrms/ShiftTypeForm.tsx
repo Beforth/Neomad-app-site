@@ -65,6 +65,7 @@ interface FormState {
   late_grace_minutes: number;
   late_penalty_amount: number;
   half_day_after_minutes: number;
+  late_half_day_every: number;
   overtime_enabled: boolean;
   overtime_after_minutes: number;
   overtime_rate: number;
@@ -81,6 +82,7 @@ const defaultForm: FormState = {
   late_grace_minutes: 15,
   late_penalty_amount: 100,
   half_day_after_minutes: 30,
+  late_half_day_every: 0,
   overtime_enabled: true,
   overtime_after_minutes: 15,
   overtime_rate: 50,
@@ -149,6 +151,7 @@ export default function ShiftTypeForm() {
           late_grace_minutes: s.late_grace_minutes ?? 15,
           late_penalty_amount: s.late_penalty_amount ?? 100,
           half_day_after_minutes: s.half_day_after_minutes ?? 30,
+          late_half_day_every: s.late_half_day_every ?? 0,
           overtime_enabled: s.overtime_enabled ?? false,
           overtime_after_minutes: s.overtime_after_minutes ?? 15,
           overtime_rate: otRate,
@@ -185,6 +188,7 @@ export default function ShiftTypeForm() {
         late_grace_minutes: Math.max(0, form.late_grace_minutes || 0),
         late_penalty_amount: Math.max(0, Number(form.late_penalty_amount) || 0),
         half_day_after_minutes: Math.max(0, form.half_day_after_minutes || 0),
+        late_half_day_every: Math.max(0, Math.min(31, form.late_half_day_every || 0)),
         overtime_enabled: form.overtime_enabled,
         overtime_after_minutes: Math.max(0, form.overtime_after_minutes || 0),
         overtime_rate: otRate,
@@ -440,6 +444,30 @@ export default function ShiftTypeForm() {
               />
               <p className="text-[11px] text-muted-foreground/70 mt-1">
                 Check-in after this many minutes is half day. No money deduction yet.
+              </p>
+            </div>
+            <div>
+              <label className="block text-xs text-muted-foreground/70 font-medium mb-1.5">
+                Late marks before a half day (per month)
+              </label>
+              <Input
+                type="number"
+                min={0}
+                max={31}
+                disabled={!canManage}
+                value={form.late_half_day_every}
+                onChange={(e) =>
+                  setForm((p) => ({
+                    ...p,
+                    late_half_day_every: Math.max(0, Math.min(31, parseInt(e.target.value, 10) || 0)),
+                  }))
+                }
+                placeholder="0"
+              />
+              <p className="text-[11px] text-muted-foreground/70 mt-1">
+                {form.late_half_day_every > 0
+                  ? `After every ${form.late_half_day_every} late mark${form.late_half_day_every > 1 ? 's' : ''} in a month, the next late mark becomes a half day (no late fine). That is late mark number ${form.late_half_day_every + 1}, ${(form.late_half_day_every + 1) * 2}, ${(form.late_half_day_every + 1) * 3} and so on.`
+                  : 'Off. Every late mark stays a late mark. Enter 2 to turn every third late mark of the month into a half day.'}
               </p>
             </div>
           </div>

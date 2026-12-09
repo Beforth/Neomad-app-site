@@ -49,6 +49,113 @@ function FormulaInput({
   );
 }
 
+type Mode = 'fixed' | 'percent' | 'perday' | 'formula';
+
+const NUM = '(\\d+(?:\\.\\d+)?)';
+const RE_FIXED = new RegExp(`^\\s*${NUM}\\s*$`);
+const RE_PERCENT = new RegExp(`^\\s*([a-z_]+)\\s*\\*\\s*${NUM}%\\s*$`, 'i');
+const RE_PERDAY = new RegExp(`^\\s*${NUM}\\s*\\*\\s*days\\s*$`, 'i');
+
+const MODE_LABEL: Record<Mode, string> = {
+  fixed: 'Fixed amount', percent: 'Percent of', perday: 'Per day paid', formula: 'Formula',
+};
+
+/** Read an existing formula back into the simple choices, or fall back to the formula box. */
+function readLine(formula: string, bases: string[]): { mode: Mode; amount: string; base: string } {
+  const f = formula.trim();
+  if (!f) return { mode: 'fixed', amount: '', base: bases[0] };
+  let m = RE_FIXED.exec(f);
+  if (m) return { mode: 'fixed', amount: m[1], base: bases[0] };
+  m = RE_PERDAY.exec(f);
+  if (m) return { mode: 'perday', amount: m[1], base: bases[0] };
+  m = RE_PERCENT.exec(f);
+  if (m && bases.includes(m[1].toLowerCase())) return { mode: 'percent', amount: m[2], base: m[1].toLowerCase() };
+  return { mode: 'formula', amount: '', base: bases[0] };
+}
+
+function buildLine(mode: Mode, amount: string, base: string): string {
+  const n = amount.trim();
+  if (!n || Number.isNaN(Number(n))) return '';
+  if (mode === 'fixed') return n;
+  if (mode === 'perday') return `${n} * days`;
+  if (mode === 'percent') return `${base} * ${n}%`;
+  return '';
+}
+
+/** One extra earning or deduction, set up with a few plain choices instead of a typed formula. */
+function SimpleLine({
+  line, kind, canEdit, focusRef, onChange, onRemove,
+}: {
+  line: FormulaLine;
+  kind: 'extra_earnings' | 'extra_deductions';
+  canEdit: boolean;
+  focusRef: React.MutableRefObject<Append | null>;
+  onChange: (l: FormulaLine) => void;
+  onRemove: () => void;
+}) {
+  const bases = kind === 'extra_earnings'
+    ? [['basic', 'Basic salary'], ['ctc', 'Monthly CTC']]
+    : [['gross', 'Gross pay'], ['basic', 'Basic salary'], ['ctc', 'Monthly CTC']];
+  const baseKeys = bases.map((b) => b[0]);
+  const initial = readLine(line.formula, baseKeys);
+  const [mode, setMode] = useState<Mode>(initial.mode);
+  const [amount, setAmount] = useState(initial.amount);
+  const [base, setBase] = useState(initial.base);
+
+  const apply = (m: Mode, a: string, b: string) => {
+    setMode(m); setAmount(a); setBase(b);
+    if (m !== 'formula') onChange({ ...line, formula: buildLine(m, a, b) });
+  };
+  const word = kind === 'extra_earnings' ? 'Adds' : 'Takes off';
+  const baseLabel = bases.find((b) => b[0] === base)?.[1].toLowerCase();
+  const sentence =
+    mode === 'fixed' ? (amount ? `${word} ₹${amount} every month.` : '')
+    : mode === 'perday' ? (amount ? `${word} ₹${amount} for each day paid, so a full month of 26 days is ₹${(Number(amount) * 26).toLocaleString('en-IN')}.` : '')
+    : mode === 'percent' ? (amount ? `${word} ${amount}% of ${baseLabel}.` : '')
+    : '';
+
+  return (
+    <div className="space-y-2.5 rounded-lg border border-border p-3">
+      <div className="flex items-center gap-2">
+        <Input value={line.label} disabled={!canEdit} placeholder="Name on the payslip, e.g. Attendance bonus" onChange={(e) => onChange({ ...line, label: e.target.value })} />
+        {canEdit && <Button type="button" variant="ghost" size="icon-sm" aria-label="Remove line" onClick={onRemove}><Trash2 /></Button>}
+      </div>
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label="How it is worked out">
+        {(Object.keys(MODE_LABEL) as Mode[]).map((m) => (
+          <button key={m} type="button" disabled={!canEdit} aria-pressed={mode === m}
+            onClick={() => (m === 'formula' ? setMode('formula') : apply(m, amount, base))}
+            className={`rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${mode === m ? 'border-primary bg-primary/10 text-foreground' : 'border-border text-muted-foreground hover:bg-muted'}`}>
+            {MODE_LABEL[m]}
+          </button>
+        ))}
+      </div>
+      {mode === 'formula' ? (
+        <div className="space-y-2">
+          <FormulaInput focusRef={focusRef} disabled={!canEdit} placeholder="e.g. basic * 5%" value={line.formula} onChange={(v) => onChange({ ...line, formula: v })} />
+          <Input value={line.key ?? ''} disabled={!canEdit} placeholder="Short name (only if a later line uses this one)" className="font-mono text-[13px]"
+            onChange={(e) => onChange({ ...line, key: e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '_') || undefined })} />
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          {mode !== 'percent' && <span className="text-muted-foreground">₹</span>}
+          <Input type="number" min="0" step="any" className="w-28" value={amount} disabled={!canEdit} placeholder={mode === 'percent' ? '5' : '500'} onChange={(e) => apply(mode, e.target.value, base)} />
+          {mode === 'percent' && (
+            <>
+              <span className="text-muted-foreground">% of</span>
+              <select className="h-9 rounded-md border border-input bg-background px-2 text-sm" value={base} disabled={!canEdit} onChange={(e) => apply(mode, amount, e.target.value)}>
+                {bases.map(([k, t]) => <option key={k} value={k}>{t}</option>)}
+              </select>
+            </>
+          )}
+          {mode === 'perday' && <span className="text-muted-foreground">for each day paid</span>}
+          {mode === 'fixed' && <span className="text-muted-foreground">every month</span>}
+        </div>
+      )}
+      {sentence && <p className="text-[11px] text-muted-foreground">{sentence}</p>}
+    </div>
+  );
+}
+
 /**
  * Custom payroll formulas: replace a built-in line, add extra earning or deduction lines,
  * and (for templates and people) set their own values for the rules.
@@ -72,6 +179,7 @@ export default function FormulaEditor({
   const [meta, setMeta] = useState<FormulaMeta | null>(null);
   const [company, setCompany] = useState<PayrollSettings | null>(null);
   const [showNames, setShowNames] = useState(false);
+  const [advanced, setAdvanced] = useState(Object.keys(value.overrides ?? {}).length > 0);
   const [sampleCtc, setSampleCtc] = useState('30000');
   const [sampleDays, setSampleDays] = useState('26');
   const [result, setResult] = useState<FormulaPreview | null>(null);
@@ -140,16 +248,11 @@ export default function FormulaEditor({
           <p className="text-[11px] text-muted-foreground">{hint}</p>
         </div>
         {lines.map((line, i) => (
-          <div key={i} className="grid grid-cols-[1fr_1fr_auto] gap-2 sm:grid-cols-[10rem_7rem_1fr_auto] items-start">
-            <Input value={line.label} disabled={!canEdit} placeholder="Name on the payslip" onChange={(e) => setLines(kind, lines.map((l, j) => (j === i ? { ...l, label: e.target.value } : l)))} />
-            <Input value={line.key ?? ''} disabled={!canEdit} placeholder="Short name" className="font-mono text-[13px]" onChange={(e) => setLines(kind, lines.map((l, j) => (j === i ? { ...l, key: e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '') } : l)))} />
-            <div className="col-span-3 sm:col-span-1 sm:order-none order-last">
-              <FormulaInput focusRef={focusRef} disabled={!canEdit} placeholder="e.g. basic * 5%" value={line.formula} onChange={(v) => setLines(kind, lines.map((l, j) => (j === i ? { ...l, formula: v } : l)))} />
-            </div>
-            {canEdit && <Button type="button" variant="ghost" size="icon-sm" aria-label="Remove line" onClick={() => setLines(kind, lines.filter((_, j) => j !== i))}><Trash2 /></Button>}
-          </div>
+          <SimpleLine key={i} line={line} kind={kind} canEdit={canEdit} focusRef={focusRef}
+            onChange={(l) => setLines(kind, lines.map((x, j) => (j === i ? l : x)))}
+            onRemove={() => setLines(kind, lines.filter((_, j) => j !== i))} />
         ))}
-        {canEdit && <Button type="button" size="sm" variant="outline" onClick={() => setLines(kind, [...lines, { label: '', formula: '' }])}><Plus size={13} />Add a line</Button>}
+        {canEdit && <Button type="button" size="sm" variant="outline" onClick={() => setLines(kind, [...lines, { label: '', formula: '' }])}><Plus size={13} />{kind === 'extra_earnings' ? 'Add an earning' : 'Add a deduction'}</Button>}
       </div>
     );
   };
@@ -158,12 +261,12 @@ export default function FormulaEditor({
     <div className="rounded-xl border border-border">
       <button type="button" onClick={() => setOpen((o) => !o)} className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left" aria-expanded={open}>
         <span>
-          <span className="text-sm font-semibold">Custom formulas</span>
+          <span className="text-sm font-semibold">Extra earnings and deductions</span>
           {count > 0 && <span className="ml-2 rounded-full bg-accent px-2 py-0.5 text-[11px] font-semibold text-accent-foreground">{count} customised</span>}
           <span className="block text-[11px] text-muted-foreground">
             {scope === 'company'
-              ? 'Change how any line is worked out, for everyone. Leave empty to use the built-in calculation.'
-              : 'Change how a line is worked out for this one. Anything left empty uses the company default.'}
+              ? 'Add your own earnings and deductions, like a bonus or a fine. Nothing here changes the usual calculation.'
+              : 'Add earnings or deductions for this one only. The company ones still apply.'}
           </span>
         </span>
         <ChevronDown size={16} className={`shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} />
@@ -173,6 +276,16 @@ export default function FormulaEditor({
         <div className="space-y-5 border-t border-border p-4">
           {!canEdit && <p className="rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">Only an admin can change formulas. You can see what is set.</p>}
 
+          {lineEditor('extra_earnings', 'Extra earnings', 'Anything added to pay on top of the usual lines, like a bonus or an allowance.')}
+          {lineEditor('extra_deductions', 'Extra deductions', 'Anything taken off pay after PF, ESIC and tax, like a fine or a canteen charge.')}
+
+          <div className="rounded-lg border border-dashed border-border">
+            <button type="button" onClick={() => setAdvanced((v) => !v)} aria-expanded={advanced} className="flex w-full items-center justify-between px-3 py-2 text-left">
+              <span className="text-xs font-semibold text-muted-foreground">Advanced: change how a built-in line is worked out</span>
+              <ChevronDown size={14} className={`transition-transform ${advanced ? 'rotate-180' : ''}`} />
+            </button>
+            {advanced && (
+              <div className="space-y-5 border-t border-dashed border-border p-3">
           <div className="space-y-3">
             <div>
               <p className={label}>Lines you can change</p>
@@ -194,14 +307,15 @@ export default function FormulaEditor({
             })}
           </div>
 
-          {lineEditor('extra_earnings', 'Extra earnings', 'Added to gross. Give a short name to use the result in later lines.')}
-          {lineEditor('extra_deductions', 'Extra deductions', 'Taken off net pay after PF, ESIC and tax. They can use gross, PF and ESIC.')}
-
           <div>
             <button type="button" className="text-xs font-semibold text-primary" onClick={() => setShowNames((v) => !v)}>{showNames ? 'Hide' : 'Show'} the formula guide (names, IF, ROUND ...)</button>
             {showNames && meta && (
               <div className="mt-2 rounded-md bg-muted/50 p-3">
                 <FormulaHelp meta={meta} onPick={(name) => focusRef.current?.(name)} />
+              </div>
+            )}
+          </div>
+
               </div>
             )}
           </div>

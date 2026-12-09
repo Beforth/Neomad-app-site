@@ -1662,6 +1662,7 @@ export interface ShiftType {
   late_grace_minutes?: number;
   late_penalty_amount?: number;
   half_day_after_minutes?: number;
+  late_half_day_every?: number;
   overtime_enabled?: boolean;
   overtime_after_minutes?: number;
   overtime_rate?: number;

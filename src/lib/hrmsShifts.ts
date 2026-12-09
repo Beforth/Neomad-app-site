@@ -24,6 +24,7 @@ export interface ShiftTypeOut {
   late_grace_minutes?: number;
   late_penalty_amount?: number;
   half_day_after_minutes?: number;
+  late_half_day_every?: number;
   overtime_enabled?: boolean;
   overtime_after_minutes?: number;
   overtime_rate?: number;
@@ -44,6 +45,7 @@ export interface ShiftTypeCreateBody {
   late_grace_minutes?: number;
   late_penalty_amount?: number;
   half_day_after_minutes?: number;
+  late_half_day_every?: number;
   overtime_enabled?: boolean;
   overtime_after_minutes?: number;
   overtime_rate?: number;
@@ -62,6 +64,7 @@ export interface ShiftTypeUpdateBody {
   late_grace_minutes?: number;
   late_penalty_amount?: number;
   half_day_after_minutes?: number;
+  late_half_day_every?: number;
   overtime_enabled?: boolean;
   overtime_after_minutes?: number;
   overtime_rate?: number;
@@ -183,6 +186,7 @@ export function toUiShiftType(api: ShiftTypeOut): ShiftType {
     late_grace_minutes: api.late_grace_minutes ?? 15,
     late_penalty_amount: api.late_penalty_amount ?? 100,
     half_day_after_minutes: api.half_day_after_minutes ?? 30,
+    late_half_day_every: api.late_half_day_every ?? 0,
     overtime_enabled: api.overtime_enabled ?? false,
     overtime_after_minutes: api.overtime_after_minutes ?? 15,
     overtime_rate: api.overtime_rate ?? api.overtime_rate_per_hour ?? 0,
