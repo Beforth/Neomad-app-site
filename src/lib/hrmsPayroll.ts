@@ -106,7 +106,7 @@ export interface PayEntry extends PayInputs {
   paidDays?: number;
   ctc?: number;
   /** Working columns: rate per month, earned CTE, full-month basic, ESIC wages. */
-  calc?: { ratePerMonth: number; earnedCtc: number; fullBasic: number; esicWages: number; formulaError?: string };
+  calc?: { ratePerMonth: number; earnedCtc: number; fullBasic: number; esicWages: number; payDays?: number; formulaError?: string };
   /** Register inputs: added to gross / taken from pay. Kept across recalculation. */
   extraEarning?: number;
   penaltyAmount?: number;
@@ -148,6 +148,8 @@ export interface PayrollRun {
   totalGross?: number;
   totalNet?: number;
   entryCount?: number;
+  /** Pay days chosen when the run was created. */
+  payDays?: number;
 }
 
 export interface PayrollSettings {
@@ -418,7 +420,7 @@ interface EntryOut {
   bonus: number;
   late_penalty?: number;
   ctc?: number;
-  calc_detail?: { rate_per_month?: number; earned_ctc?: number; full_basic?: number; esic_wages?: number; formula_error?: string };
+  calc_detail?: { rate_per_month?: number; earned_ctc?: number; full_basic?: number; esic_wages?: number; pay_days?: number; formula_error?: string };
   extra_earning?: number;
   penalty_amount?: number;
   overtime_amount?: number;
@@ -458,6 +460,7 @@ interface RunOut {
   total_gross: number;
   total_net: number;
   entry_count: number;
+  pay_days?: number | null;
 }
 
 interface SettingsOut {
@@ -568,6 +571,7 @@ export function toUiEntry(api: EntryOut): PayEntry {
       earnedCtc: Number(api.calc_detail?.earned_ctc) || 0,
       fullBasic: Number(api.calc_detail?.full_basic) || 0,
       esicWages: Number(api.calc_detail?.esic_wages) || 0,
+      payDays: Number(api.calc_detail?.pay_days) || undefined,
       formulaError: api.calc_detail?.formula_error || undefined,
     },
     extraEarning: Number(api.extra_earning) || 0,
@@ -610,6 +614,7 @@ export function toUiRun(api: RunOut): PayrollRun {
     totalGross: api.total_gross,
     totalNet: api.total_net,
     entryCount: api.entry_count,
+    payDays: api.pay_days ?? undefined,
   };
 }
 
@@ -965,7 +970,7 @@ export interface FormulaPreview {
 /** Works out one sample salary with the given formulas. Nothing is saved. */
 export async function previewFormulas(
   token: string,
-  body: { formulas: FormulaSet; base: 'company' | 'none'; ctc: number; days: number; bonus?: number; fields?: StructureFields },
+  body: { formulas: FormulaSet; base: 'company' | 'none'; ctc: number; days: number; bonus?: number; pay_days?: number; fields?: StructureFields },
 ): Promise<FormulaPreview> {
   const { fields, ...rest } = body;
   // With a form to go on, use its deductions and hand-typed breakdown so the sample matches it.
@@ -1169,11 +1174,18 @@ export async function getPayrollRun(token: string, id: number): Promise<PayrollR
   }
 }
 
-export async function createPayrollRun(token: string, month: string): Promise<PayrollRun> {
+/** Suggested pay days for a month (YYYY-MM): its days less four weekly offs, so 31 days gives 27 and 30 gives 26. */
+export function defaultPayDays(month: string): number {
+  const [y, m] = month.split('-').map(Number);
+  if (!y || !m) return 26;
+  return new Date(y, m, 0).getDate() - 4;
+}
+
+export async function createPayrollRun(token: string, month: string, payDays?: number): Promise<PayrollRun> {
   try {
     const data = await authJson<RunOut>(token, '/hrms/payroll/runs', {
       method: 'POST',
-      body: JSON.stringify({ month }),
+      body: JSON.stringify({ month, ...(payDays ? { pay_days: payDays } : {}) }),
     });
     return toUiRun(data);
   } catch (e) {
@@ -1213,6 +1225,18 @@ export async function calculatePayrollRun(token: string, id: number): Promise<Pa
     return toUiRun(data);
   } catch (e) {
     rethrow(e, 'Failed to calculate payroll run');
+  }
+}
+
+export async function setRunPayDays(token: string, id: number, payDays: number): Promise<PayrollRun> {
+  try {
+    const data = await authJson<RunOut>(token, `/hrms/payroll/runs/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ pay_days: payDays }),
+    });
+    return toUiRun(data);
+  } catch (e) {
+    rethrow(e, 'Failed to change the pay days');
   }
 }
 

@@ -25,7 +25,7 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import {
   PayModel, RunStatus, SalaryStructure, PayrollRun, PayrollSettings,
   listSalaryStructures, getSalaryStructureHistory, createSalaryStructure, updateSalaryStructure, deleteSalaryStructure,
-  listPayrollRuns, createPayrollRun, deletePayrollRun, regeneratePayrollRun,
+  listPayrollRuns, createPayrollRun, defaultPayDays, deletePayrollRun, regeneratePayrollRun,
   calculatePayrollRun, approvePayrollRun, payPayrollRun,
   getPayrollSettings, updatePayrollSettings, defaultSettings,
   currentMonthStr, monthLabel, grossMonthly,
@@ -157,6 +157,9 @@ export default function Payroll() {
   const [runPage, setRunPage] = useState(1);
   const [genOpen, setGenOpen] = useState(false);
   const [genMonth, setGenMonth] = useState(currentMonthStr());
+  // null = follow the month (31 days: 27, 30 days: 26) until the person types their own.
+  const [genPayDays, setGenPayDays] = useState<string | null>(null);
+  const payDaysShown = genPayDays ?? String(defaultPayDays(genMonth));
   const [confirmDeleteRun, setConfirmDeleteRun] = useState<PayrollRun | null>(null);
   const [confirmRegenerateRun, setConfirmRegenerateRun] = useState<PayrollRun | null>(null);
 
@@ -266,7 +269,12 @@ export default function Payroll() {
       return;
     }
     try {
-      const run = await createPayrollRun(token, genMonth);
+      const days = Number(payDaysShown);
+      if (!(days >= 1 && days <= 31)) {
+        showToast('Pay days must be between 1 and 31');
+        return;
+      }
+      const run = await createPayrollRun(token, genMonth, days);
       setRuns((prev) => [run, ...prev]);
       setGenOpen(false);
       showToast('Run created — click Calculate to compute salaries');
@@ -1059,10 +1067,15 @@ export default function Payroll() {
                 <Input
                   type="month"
                   value={genMonth}
-                  onChange={(e) => setGenMonth(e.target.value)}
-                  
+                  onChange={(e) => { setGenMonth(e.target.value); setGenPayDays(null); }}
                 />
               </Field>
+              <Field label="Pay days this month">
+                <Input type="number" min={1} max={31} step="any" value={payDaysShown} onChange={(e) => setGenPayDays(e.target.value)} />
+              </Field>
+              <p className="text-[11px] text-muted-foreground/70">
+                Earned pay is the monthly rate ÷ pay days × days paid. A 31-day month is usually 27 and a 30-day month 26. Change it if this month differs.
+              </p>
               <p className="text-[11px] text-muted-foreground/70">
                 Creates a draft run for {activeCount(structures)} active employee(s). Click Calculate to pull attendance days, late penalties, and overtime.
               </p>

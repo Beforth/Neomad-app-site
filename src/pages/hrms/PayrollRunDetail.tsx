@@ -19,9 +19,9 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import {
   PayrollRun, PayEntry, EntryStatus,
-  getPayrollRun, calculatePayrollRun, approvePayrollRun, payPayrollRun,
+  getPayrollRun, calculatePayrollRun, setRunPayDays, approvePayrollRun, payPayrollRun,
   deletePayrollRun, regeneratePayrollRun, syncPayrollRun, updatePayrollEntry, payPayrollEntry, updateEntryPayment,
-  monthLabel, PAYMENT_MODE_OPTIONS, payModelLabel, ROLE_LABELS,
+  monthLabel, defaultPayDays, PAYMENT_MODE_OPTIONS, payModelLabel, ROLE_LABELS,
 } from '../../lib/hrmsPayroll';
 
 type SortKey = 'name' | 'net';
@@ -132,6 +132,20 @@ export default function PayrollRunDetail() {
   function toggleSort(key: SortKey) {
     if (sortBy === key) setSortOrder((o) => (o === 'asc' ? 'desc' : 'asc'));
     else { setSortBy(key); setSortOrder('asc'); }
+  }
+
+  const [payDaysEdit, setPayDaysEdit] = useState<string | null>(null);
+  async function savePayDays() {
+    if (!token || !run || payDaysEdit === null) return;
+    const v = Number(payDaysEdit);
+    if (!(v >= 1 && v <= 31)) { showToast('Pay days must be between 1 and 31'); return; }
+    try {
+      setRun(await setRunPayDays(token, run.id, v));
+      setPayDaysEdit(null);
+      showToast('Pay days changed and salaries worked out again');
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Failed to change the pay days');
+    }
   }
 
   async function handleCalculate() {
@@ -353,6 +367,23 @@ export default function PayrollRunDetail() {
           <h1 className="text-xl font-semibold tracking-tight text-foreground">{monthLabel(run.month)}</h1>
           <p className="text-[13px] text-muted-foreground">
             Payroll run <Badge className={`${ENTRY_STATUS_BADGE[run.status].base}`}>{ENTRY_STATUS_BADGE[run.status].label}</Badge>
+          </p>
+          <p className="mt-1 flex items-center gap-2 text-[13px] text-muted-foreground">
+            {payDaysEdit === null ? (
+              <>
+                Pay days: <b className="text-foreground">{run.payDays ?? 'from Payroll settings'}</b>
+                {(run.status === 'draft' || run.status === 'calculated') && (
+                  <button type="button" className="font-semibold text-primary" onClick={() => setPayDaysEdit(String(run.payDays ?? defaultPayDays(run.month)))}>Change</button>
+                )}
+              </>
+            ) : (
+              <>
+                Pay days
+                <input type="number" min={1} max={31} step="any" value={payDaysEdit} onChange={(e) => setPayDaysEdit(e.target.value)} className="h-7 w-16 rounded border border-input bg-background px-1.5 text-right text-[13px]" />
+                <button type="button" className="font-semibold text-primary" onClick={savePayDays}>Save</button>
+                <button type="button" onClick={() => setPayDaysEdit(null)}>Cancel</button>
+              </>
+            )}
           </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">

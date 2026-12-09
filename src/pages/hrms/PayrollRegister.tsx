@@ -14,7 +14,7 @@ import {
   type PayEntry, type PayLineItem, type PayrollRun,
 } from '../../lib/hrmsPayroll';
 
-const PAY_DAYS = 26;
+const PAY_DAYS = 26; // used until the run is loaded; each run then brings its own pay days
 const money = (n: number) => n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const sum = (items: PayLineItem[], ...prefixes: string[]) =>
   items.filter((i) => prefixes.some((p) => i.label.toLowerCase().startsWith(p))).reduce((s, i) => s + Number(i.amount || 0), 0);
@@ -59,8 +59,9 @@ export default function PayrollRegister() {
     getPayrollRun(token, id).then(setRun).catch((e) => setError(e instanceof Error ? e.message : 'Could not load the run'));
   }, [token, id]);
 
-  const wd = run ? workingDaysInMonth(run.month, offDays) : PAY_DAYS;
-  const maxDays = Math.min(PAY_DAYS, wd);
+  const payDays = run?.payDays ?? PAY_DAYS;
+  const wd = run ? workingDaysInMonth(run.month, offDays) : payDays;
+  const maxDays = Math.max(payDays, Math.min(payDays, wd));
   const locked = !run || (run.status !== 'draft' && run.status !== 'calculated');
 
   async function save(e: PayEntry, key: EditKey, v: number) {
@@ -102,6 +103,12 @@ export default function PayrollRegister() {
   );
 
   const total = (f: (r: (typeof rows)[number]) => number) => rows.reduce((s, r) => s + f(r), 0);
+  /** The sheet's check: earned CTE + employer PF and ESIC + extra should equal the Total column. */
+  const tally = (e: PayEntry, employer: number) => {
+    if (!e.calc?.earnedCtc) return '—';
+    const expected = e.calc.earnedCtc + employer + (e.extraEarning ?? 0);
+    return Math.abs(expected - (e.netPay + e.totalDeductions + employer)) < 1.5 ? 'OK' : 'Check';
+  };
 
   if (!run) return <div className="p-6 text-sm text-muted-foreground">{error ? <span className="text-destructive">{error}</span> : <><Spinner className="mr-2 inline-block" /> Loading…</>}</div>;
 
@@ -162,7 +169,10 @@ export default function PayrollRegister() {
               <TableHead className={th}>Mediclaim</TableHead>
               <TableHead className={th}>Employee total</TableHead>
               <TableHead className={th}>Employer total</TableHead>
+              <TableHead className={th}>Total deduction</TableHead>
               <TableHead className={th}>Net payable</TableHead>
+              <TableHead className={th}>Total</TableHead>
+              <TableHead className={th}>Tally</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -203,7 +213,10 @@ export default function PayrollRegister() {
                   <TableCell className={td}>{cell('mediclaim', e.mediclaimDeduction ?? 0)}</TableCell>
                   <TableCell className={td}>{money(e.totalDeductions)}</TableCell>
                   <TableCell className={td}>{money(employer)}</TableCell>
+                  <TableCell className={td}>{money(e.totalDeductions + employer)}</TableCell>
                   <TableCell className={`${td} font-semibold`}>{money(e.netPay)}</TableCell>
+                  <TableCell className={td}>{money(e.netPay + e.totalDeductions + employer)}</TableCell>
+                  <TableCell className={td}>{tally(e, employer)}</TableCell>
                 </TableRow>
               );
             })}
@@ -234,7 +247,10 @@ export default function PayrollRegister() {
               <TableCell className={td}>{money(total((r) => r.e.mediclaimDeduction ?? 0))}</TableCell>
               <TableCell className={td}>{money(total((r) => r.e.totalDeductions))}</TableCell>
               <TableCell className={td}>{money(total((r) => r.employer))}</TableCell>
+              <TableCell className={td}>{money(total((r) => r.e.totalDeductions + r.employer))}</TableCell>
               <TableCell className={td}>{money(total((r) => r.e.netPay))}</TableCell>
+              <TableCell className={td}>{money(total((r) => r.e.netPay + r.e.totalDeductions + r.employer))}</TableCell>
+              <TableCell />
             </TableRow>
           </TableBody>
         </Table>

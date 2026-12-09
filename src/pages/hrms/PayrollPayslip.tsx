@@ -10,6 +10,7 @@ import {
   getPayrollRun, getPayrollSettings, defaultSettings,
 } from '../../lib/hrmsPayroll';
 import PayslipView from '../../components/hrms/PayslipView';
+import PayCalcPanel from '../../components/hrms/PayCalcPanel';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 
@@ -112,6 +113,7 @@ export default function PayrollPayslip() {
       </div>
 
       <PayslipView run={run} entry={entry} settings={settings} showAdminNote />
+      <PayCalcPanel entry={entry} />
     </div>
   );
 }

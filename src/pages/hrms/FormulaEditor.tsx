@@ -162,7 +162,7 @@ function SimpleLine({
  * The sample at the bottom is worked out by the server, so it always matches payroll.
  */
 export default function FormulaEditor({
-  value, onChange, scope, fields, defaultOpen = false,
+  value, onChange, scope, fields, defaultOpen = false, linesOpen = false,
 }: {
   value: FormulaSet;
   onChange: (next: FormulaSet) => void;
@@ -171,6 +171,8 @@ export default function FormulaEditor({
   fields?: StructureFields;
   /** Start expanded (used when the pay model is Custom formula). */
   defaultOpen?: boolean;
+  /** Show the built-in lines (basic, HRA, PF ...) with their formulas straight away, like a sheet. */
+  linesOpen?: boolean;
 }) {
   const { token, user } = useAuth();
   const role = user?.role as string | undefined;
@@ -179,7 +181,7 @@ export default function FormulaEditor({
   const [meta, setMeta] = useState<FormulaMeta | null>(null);
   const [company, setCompany] = useState<PayrollSettings | null>(null);
   const [showNames, setShowNames] = useState(false);
-  const [advanced, setAdvanced] = useState(Object.keys(value.overrides ?? {}).length > 0);
+  const [advanced, setAdvanced] = useState(linesOpen || Object.keys(value.overrides ?? {}).length > 0);
   const [sampleCtc, setSampleCtc] = useState('30000');
   const [sampleDays, setSampleDays] = useState('26');
   const [result, setResult] = useState<FormulaPreview | null>(null);
@@ -281,7 +283,7 @@ export default function FormulaEditor({
 
           <div className="rounded-lg border border-dashed border-border">
             <button type="button" onClick={() => setAdvanced((v) => !v)} aria-expanded={advanced} className="flex w-full items-center justify-between px-3 py-2 text-left">
-              <span className="text-xs font-semibold text-muted-foreground">Advanced: change how a built-in line is worked out</span>
+              <span className="text-xs font-semibold text-muted-foreground">{linesOpen ? 'Salary lines: type a formula for any line, like a cell in the sheet' : 'Advanced: change how a built-in line is worked out'}</span>
               <ChevronDown size={14} className={`transition-transform ${advanced ? 'rotate-180' : ''}`} />
             </button>
             {advanced && (
@@ -297,6 +299,9 @@ export default function FormulaEditor({
                 <div key={line.key}>
                   <div className="mb-1 flex items-center justify-between">
                     <span className="text-[13px] font-medium">{line.label} <span className="font-mono text-[11px] text-muted-foreground">{line.key}</span></span>
+                    {custom === undefined && canEdit && (
+                      <button type="button" className="text-[11px] font-semibold text-primary hover:underline" onClick={() => setOverride(line.key, line.default)}>Start from the built-in formula</button>
+                    )}
                     {custom !== undefined && canEdit && (
                       <button type="button" className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground" onClick={() => setOverride(line.key, '')}><RotateCcw size={11} />Use built-in</button>
                     )}
