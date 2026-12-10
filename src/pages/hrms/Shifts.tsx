@@ -353,7 +353,8 @@ function ShiftTypesTab({ token, shiftTypes, setShiftTypes, settings, setSettings
             </TableHeader>
             <TableBody>
               {paginated.map(s => (
-                <TableRow key={s.id} className="">
+                <TableRow key={s.id} className={canManage ? 'cursor-pointer' : ''}
+                  onClick={canManage ? () => navigate(`/hrms/shifts/edit/${s.id}`) : undefined}>
                   <TableCell>
                     <div className="flex items-center gap-2">
                       <span className="text-xs font-semibold text-foreground">{s.name}</span>
@@ -366,7 +367,7 @@ function ShiftTypesTab({ token, shiftTypes, setShiftTypes, settings, setSettings
                   <TableCell className="text-foreground/70">{s.break_start && s.break_end ? `${s.break_start} — ${s.break_end}` : '—'}</TableCell>
                   <TableCell className="text-foreground/70 font-medium">{formatTimeDiff(s.start_time, s.end_time)}</TableCell>
                   <TableCell>
-                    <button onClick={() => handleToggleActive(s)}
+                    <button onClick={(e) => { e.stopPropagation(); handleToggleActive(s); }}
                       className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold capitalize transition-all border ${s.is_active ? 'bg-accent text-accent-foreground border-primary/20' : 'bg-muted text-muted-foreground border-border'}`}>
                       {s.is_active ? <><CheckCircle2 size={10} />Active</> : 'Inactive'}
                     </button>
@@ -396,7 +397,8 @@ function ShiftTypesTab({ token, shiftTypes, setShiftTypes, settings, setSettings
 
         <div className="md:hidden divide-y divide-border">
           {paginated.map(s => (
-            <div key={s.id} className="p-4 space-y-2">
+            <div key={s.id} className={`p-4 space-y-2 ${canManage ? 'cursor-pointer active:bg-muted/70' : ''}`}
+              onClick={canManage ? () => navigate(`/hrms/shifts/edit/${s.id}`) : undefined}>
               <div className="flex items-center justify-between">
                 <div>
                   <div className="flex items-center gap-2">
@@ -408,7 +410,7 @@ function ShiftTypesTab({ token, shiftTypes, setShiftTypes, settings, setSettings
                   <p className="text-xs text-muted-foreground">{s.start_time} — {s.end_time}</p>
                 </div>
                 {canManage && (
-                  <div className="flex items-center gap-1">
+                  <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
                     <Button variant="ghost" size="icon-sm" onClick={() => navigate(`/hrms/shifts/edit/${s.id}`)} ><Edit2 size={16} /></Button>
                     <Button variant="ghost" size="icon-sm" className="hover:text-destructive" onClick={() => setDeleteConfirm(s)} ><Trash2 size={16} /></Button>
                   </div>

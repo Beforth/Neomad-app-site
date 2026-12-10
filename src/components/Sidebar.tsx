@@ -33,7 +33,6 @@ export const DELIVERY_ITEMS: NavItem[] = [
   { icon: MapPin, label: 'Live Tracking', path: '/tracking', roles: ['admin', 'manager'] },
   { icon: BarChart3, label: 'Reports', path: '/reports', roles: ['admin', 'manager'] },
   { icon: History, label: 'Audit Logs', path: '/logs', roles: ['admin', 'manager'] },
-  { icon: Users, label: 'User Management', path: '/users', roles: ['admin'] },
   { icon: Bell, label: 'Notifications', path: '/notifications', roles: ['admin'] },
   { icon: SettingsIcon, label: 'Settings', path: '/settings', roles: ['admin'] },
   { icon: UserCircle, label: 'Profile', path: '/profile', roles: ['admin', 'manager'] },
@@ -78,7 +77,7 @@ const GROUP_BY_LABEL: Record<string, string> = {
   Dashboard: 'Overview', Attendance: 'Overview',
   Tasks: 'Operations', Invoices: 'Operations', 'Live Tracking': 'Operations',
   Reports: 'Insights', 'Audit Logs': 'Insights',
-  'User Management': 'Admin', Notifications: 'Admin', Settings: 'Admin',
+  Notifications: 'Admin', Settings: 'Admin',
   Staff: 'People', Departments: 'People', Leave: 'People', Shifts: 'People', 'My Shifts': 'People',
   Expenses: 'Finance', Payroll: 'Finance',
 };

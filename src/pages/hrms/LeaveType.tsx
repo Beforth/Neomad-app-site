@@ -266,14 +266,10 @@ export default function LeaveType() {
                       initial={{ opacity: 0 }}
                       animate={{ opacity: 1 }}
                       transition={{ delay: i * 0.02 }}
-                      className="border-b transition-colors hover:bg-muted/70"
+                      className="border-b transition-colors hover:bg-muted/70 cursor-pointer"
+                      onClick={() => navigate(`/hrms/leave/type/${r.id}`)}
                     >
-                      <TableCell className="font-semibold text-foreground">
-                          <button onClick={() => navigate(`/hrms/leave/type/${r.id}`)}
-                            className="hover:text-info transition-colors cursor-pointer">
-                            {r.name}
-                          </button>
-                        </TableCell>
+                      <TableCell className="font-semibold text-foreground">{r.name}</TableCell>
                       <TableCell>
                         <span className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-secondary text-[11px] font-semibold text-foreground/85">
                           {r.daysPerYear}
@@ -310,16 +306,12 @@ export default function LeaveType() {
                   initial={{ opacity: 0, y: 5 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: i * 0.03 }}
-                  className="p-4 space-y-2"
+                  className="p-4 space-y-2 cursor-pointer active:bg-muted/70"
+                  onClick={() => navigate(`/hrms/leave/type/${r.id}`)}
                 >
                   <div className="flex items-start justify-between">
                     <div>
-                      <p className="text-xs font-semibold text-foreground">
-                        <button onClick={() => navigate(`/hrms/leave/type/${r.id}`)}
-                          className="hover:text-info transition-colors cursor-pointer">
-                          {r.name}
-                        </button>
-                      </p>
+                      <p className="text-xs font-semibold text-foreground">{r.name}</p>
                       <p className="text-[11px] text-muted-foreground/70 mt-0.5">{r.description}</p>
                     </div>
                     {statusBadge(r)}
@@ -329,7 +321,7 @@ export default function LeaveType() {
                     <span>·</span>
                     <span>Carry forward: {r.carryForward ? 'Yes' : 'No'}</span>
                   </div>
-                  <div className="flex items-center gap-1 pt-1">
+                  <div className="flex items-center gap-1 pt-1" onClick={(e) => e.stopPropagation()}>
                     <Button variant="ghost" size="icon-sm" className="hover:text-warning hover:bg-warning/10" onClick={() => navigate(`/hrms/leave/type/edit/${r.id}`)}  title="Edit">
                       <Pencil size={14} />
                     </Button>

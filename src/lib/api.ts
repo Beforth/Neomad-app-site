@@ -54,6 +54,7 @@ export interface LoginResponseUser {
   full_name: string | null;
   is_active: boolean;
   role_codes: string[];
+  must_change_password?: boolean;
 }
 
 export interface LoginResponse {

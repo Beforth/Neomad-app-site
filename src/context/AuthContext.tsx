@@ -7,6 +7,8 @@ interface User {
   username: string;
   role: 'admin' | 'manager' | 'delivery_boy' | 'staff';
   email: string;
+  /** Account still has an admin-set password; the user must choose their own first. */
+  mustChangePassword?: boolean;
 }
 
 interface AuthContextType {
@@ -14,6 +16,8 @@ interface AuthContextType {
   token: string | null;
   login: (token: string, user: User) => void;
   logout: () => void;
+  /** Call after the user has set their own password. */
+  passwordChanged: () => void;
   loading: boolean;
 }
 
@@ -53,6 +57,15 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     localStorage.removeItem('user');
   }, []);
 
+  const passwordChanged = useCallback(() => {
+    setUser((prev) => {
+      if (!prev) return prev;
+      const next = { ...prev, mustChangePassword: false };
+      localStorage.setItem('user', JSON.stringify(next));
+      return next;
+    });
+  }, []);
+
   /** When the API returns 401 on a Bearer request, clear session so the user can sign in again. */
   useEffect(() => {
     const onApiUnauthorized = () => logout();
@@ -61,7 +74,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   }, [logout]);
 
   return (
-    <AuthContext.Provider value={{ user, token, login, logout, loading }}>
+    <AuthContext.Provider value={{ user, token, login, logout, passwordChanged, loading }}>
       {children}
     </AuthContext.Provider>
   );

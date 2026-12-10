@@ -58,19 +58,20 @@ export default function SalaryTemplates() {
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {items.map((t) => (
-            <Card key={t.id} className="p-4 space-y-2">
+            <Card key={t.id} className="p-4 space-y-2 cursor-pointer transition-colors hover:bg-muted/50"
+              onClick={() => navigate(`/hrms/payroll/templates/${t.id}`)}>
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <p className="text-sm font-semibold">{t.name}</p>
                   {t.description && <p className="text-xs text-muted-foreground">{t.description}</p>}
                 </div>
-                <Button variant="ghost" size="icon-sm" aria-label={`Delete ${t.name}`} onClick={() => setConfirmDelete(t)}><Trash2 /></Button>
+                <Button variant="ghost" size="icon-sm" aria-label={`Delete ${t.name}`} onClick={(e) => { e.stopPropagation(); setConfirmDelete(t); }}><Trash2 /></Button>
               </div>
               <p className="text-[13px]">
                 {t.fields.payModel === 'shift' ? `Per shift, ${inr(t.fields.shiftRate)} a day` : `${t.fields.payModel === 'custom' ? 'Custom formula' : 'Monthly'}, CTC ${inr(t.fields.ctc)}`}
                 {Number(t.fields.overtimeRate) > 0 ? ` · OT ${inr(t.fields.overtimeRate)}/hr` : ''}
               </p>
-              <Button variant="outline" size="sm" onClick={() => navigate(`/hrms/payroll/templates/${t.id}`)}>Edit</Button>
+              <Button variant="outline" size="sm" onClick={(e) => { e.stopPropagation(); navigate(`/hrms/payroll/templates/${t.id}`); }}>Edit</Button>
             </Card>
           ))}
         </div>

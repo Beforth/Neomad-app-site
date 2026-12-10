@@ -5,11 +5,12 @@ import {
   UserPlus, Shield, Trash2, Edit2, CheckCircle2,
   XCircle, Search, Key, X, Save, Eye, EyeOff, ChevronLeft, ChevronRight,
   Users, UserCheck, UserX, Plus, ArrowUpDown, ChevronUp,
-  ChevronDown, Inbox, Fingerprint, RotateCcw, Download, Loader2, MoreHorizontal } from 'lucide-react';
+  ChevronDown, Inbox, Fingerprint, RotateCcw, Download, Upload, Loader2, MoreHorizontal } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { getUsers, getRoles, createUser, updateUser, resetUserPassword, deleteBiometricPin, createBiometricPin, updateBiometricPin, listUserBiometricPins, mapBackendRoleToFrontend, normalizeFetchError, type BiometricPin } from '../../lib/api';
 import SearchableSelect from '../../components/SearchableSelect';
 import { exportEmployeesXlsx } from '../../lib/hrmsExports';
+import StaffImportDialog from './StaffImportDialog';
 
 import Modal from '../../components/Modal';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -208,6 +209,7 @@ export default function Staff() {
   const [rolesError, setRolesError] = useState<string | null>(null);
   const [toast, setToast] = useState('');
   const [exporting, setExporting] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
 
   useEffect(() => {
     fetchStaff();
@@ -367,6 +369,14 @@ export default function Staff() {
         )}
       </AnimatePresence>
 
+      {importOpen && token && (
+        <StaffImportDialog
+          token={token}
+          onClose={() => setImportOpen(false)}
+          onImported={(summary) => { setImportOpen(false); showToast(summary); fetchStaff(); }}
+        />
+      )}
+
       <PageHeader title="Staff" description="Manage your team members" actions={<>
 {canManage && (
           <div className="self-start sm:self-auto flex items-center gap-2">
@@ -377,6 +387,9 @@ export default function Staff() {
             >
               {exporting ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />}
               {exporting ? 'Exporting…' : 'Export Excel'}
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => setImportOpen(true)}>
+              <Upload size={16} />Import Excel
             </Button>
             <Button variant="dark" size="sm"
               onClick={() => navigate('/hrms/staff/new')}
@@ -467,7 +480,8 @@ export default function Staff() {
                       initial={{ opacity: 0 }}
                       animate={{ opacity: 1 }}
                       transition={{ delay: i * 0.02 }}
-                      className="border-b transition-colors hover:bg-muted/70"
+                      className="border-b transition-colors hover:bg-muted/70 cursor-pointer"
+                      onClick={() => navigate(`/hrms/staff/${s.id}`)}
                     >
                     <TableCell>
                       <div className="flex items-center gap-3">
@@ -487,7 +501,7 @@ export default function Staff() {
                       </Badge>
                     </TableCell>
                     <TableCell>
-                      <button onClick={() => handleToggleStatus(s)}
+                      <button onClick={(e) => { e.stopPropagation(); handleToggleStatus(s); }}
                         className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold capitalize transition-all border ${s.status === 'active' ? 'bg-accent text-accent-foreground border-primary/20 hover:bg-destructive/10 hover:text-destructive hover:border-destructive/20' : 'bg-destructive/10 text-destructive border-destructive/20 hover:bg-accent hover:text-accent-foreground hover:border-primary/20'}`}
                         title="Click to toggle">
                         {s.status === 'active' ? <><CheckCircle2 size={10} />Active</> : <><XCircle size={10} />Inactive</>}
@@ -533,7 +547,8 @@ export default function Staff() {
                 initial={{ opacity: 0, y: 5 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: i * 0.03 }}
-                className="p-4 space-y-2"
+                className="p-4 space-y-2 cursor-pointer active:bg-muted/70"
+                onClick={() => navigate(`/hrms/staff/${s.id}`)}
               >
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
@@ -546,7 +561,7 @@ export default function Staff() {
                   </div>
                 </div>
                 {canManage && (
-                  <div className="flex items-center gap-1">
+                  <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
                     <Button variant="ghost" size="icon-sm" onClick={() => navigate(`/hrms/staff/${s.id}/edit`)} ><Edit2 size={16} /></Button>
                     <Button variant="ghost" size="icon-sm" className="hover:text-primary" onClick={() => setEditingUser({ ...s })}  title="Biometric ID(s)"><Fingerprint size={16} /></Button>
                     <Button variant="ghost" size="icon-sm" className="hover:text-info" onClick={() => { setResetUser(s); setNewPw(''); setAdminPw(''); setShowPw(false); setShowAdminPw(false); }} ><Key size={16} /></Button>
@@ -558,7 +573,7 @@ export default function Staff() {
                 <Badge className={`capitalize ${ROLE_COLORS[s.role] || 'bg-muted text-foreground/70'}`}>
                   <Shield size={10} />{s.role.replace('_', ' ')}
                 </Badge>
-                <button onClick={() => handleToggleStatus(s)}
+                <button onClick={(e) => { e.stopPropagation(); handleToggleStatus(s); }}
                   className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold capitalize ${s.status === 'active' ? 'bg-primary/15 text-accent-foreground' : 'bg-destructive/15 text-destructive'}`}>
                   {s.status === 'active' ? <><CheckCircle2 size={10} />Active</> : <><XCircle size={10} />Inactive</>}
                 </button>

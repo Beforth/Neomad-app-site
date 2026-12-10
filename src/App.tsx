@@ -13,6 +13,7 @@ import { Kbd } from '@/components/ui/kbd';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import Login from './pages/Login';
+import SetPassword from './pages/SetPassword';
 import Dashboard from './pages/Dashboard';
 import Invoices from './pages/Invoices';
 import InvoiceDetailPage from './pages/invoices/InvoiceDetailPage';
@@ -26,7 +27,6 @@ import Tracking from './pages/Tracking';
 import Profile from './pages/Profile';
 import Settings from './pages/Settings';
 import DeliveryBoyApp from './pages/DeliveryBoyApp';
-import UserManagement from './pages/UserManagement';
 import Reports from './pages/Reports';
 import Notifications from './pages/Notifications';
 import StaffApp from './pages/StaffApp';
@@ -102,7 +102,6 @@ const PAGE_TITLES: Record<string, string> = {
   '/invoices': 'Invoices',
   '/tracking': 'Live Tracking',
   '/reports': 'Reports',
-  '/users': 'User Management',
   '/settings': 'Settings',
   '/notifications': 'Notifications',
   '/profile': 'Profile',
@@ -237,6 +236,7 @@ function AppRoutes() {
   if (loading) return <div className="min-h-[100dvh] flex items-center justify-center bg-background font-medium text-muted-foreground animate-pulse">Loading...</div>;
 
   if (!user) return <Login />;
+  if (user.mustChangePassword) return <SetPassword />;
 
   const isEmployee = user.role === 'delivery_boy' || user.role === 'staff';
 
@@ -265,7 +265,6 @@ function AppRoutes() {
             <Route path="/invoices" element={isEmployee ? <Navigate to="/hrms/dashboard" replace /> : <Invoices />} />
             <Route path="/tracking" element={isEmployee ? <Navigate to="/hrms/dashboard" replace /> : <Tracking />} />
             <Route path="/profile" element={<Profile />} />
-            <Route path="/users" element={user.role === 'admin' ? <UserManagement /> : <Navigate to="/" />} />
             <Route path="/logs" element={isEmployee ? <Navigate to="/hrms/dashboard" replace /> : <AuditLogs />} />
             <Route path="/reports" element={isEmployee ? <Navigate to="/hrms/dashboard" replace /> : <Reports />} />
             <Route path="/settings" element={isEmployee ? <Navigate to="/hrms/dashboard" replace /> : <Settings />} />
