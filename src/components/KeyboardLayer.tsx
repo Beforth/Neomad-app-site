@@ -33,7 +33,6 @@ const GO: Record<string, { path: string; label: string }> = {
   t: { path: '/tasks', label: 'Tasks' },
   l: { path: '/tracking', label: 'Live Tracking' },
   r: { path: '/reports', label: 'Reports' },
-  u: { path: '/users', label: 'User Management' },
   s: { path: '/settings', label: 'Settings' },
   n: { path: '/notifications', label: 'Notifications' },
   p: { path: '/profile', label: 'Profile' },

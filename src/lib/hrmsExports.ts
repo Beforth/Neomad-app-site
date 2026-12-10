@@ -243,3 +243,11 @@ export async function fetchReportTables(
   }
   return res.json();
 }
+
+/**
+ * Empty workbook for the staff import: `full` has every Export Excel column,
+ * `neomed` the short company sheet (Employee Code, Full Name, UAN, ESIC, WC, Department, CTC).
+ */
+export function downloadStaffImportTemplate(token: string, layout: 'full' | 'neomed'): Promise<DownloadResult> {
+  return download(token, '/hrms/staff/import/template', { layout }, `staff-import-${layout}.xlsx`);
+}

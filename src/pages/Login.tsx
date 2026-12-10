@@ -31,6 +31,7 @@ export default function Login() {
         email: data.user.email,
         username: data.user.full_name ?? data.user.email,
         role,
+        mustChangePassword: Boolean(data.user.must_change_password),
       });
     } catch (err: unknown) {
       setError(normalizeFetchError(err, 'Login failed'));
@@ -106,9 +107,9 @@ export default function Login() {
                 {error && <Alert variant="danger" title={error} />}
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="login-email">Email</Label>
-                  <Input id="login-email" type="email" value={username} onChange={(e) => setUsername(e.target.value)}
-                    leftIcon={<Mail />} placeholder="you@company.com" required autoComplete="username" autoFocus />
+                  <Label htmlFor="login-email">Email or employee code</Label>
+                  <Input id="login-email" type="text" value={username} onChange={(e) => setUsername(e.target.value)}
+                    leftIcon={<Mail />} placeholder="you@company.com or MD01" required autoComplete="username" autoFocus />
                 </div>
 
                 <div className="space-y-1.5">
